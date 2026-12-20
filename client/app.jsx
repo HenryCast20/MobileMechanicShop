@@ -3,6 +3,7 @@ import Login from "./pages/login";
 import Dashboard from "./pages/dashboard";
 import MyVehicles from "./pages/mycars";
 import CustomerInvoices from "./pages/CustomerInvoices";
+import AdminDashboard from "./pages/AdminDashboard";
 
 export default function App() {
   useEffect(() => {
@@ -18,33 +19,42 @@ export default function App() {
   const [checkingSession, setCheckingSession] = useState(true);
   const [currentView, setCurrentView] = useState("dashboard");
 
-  // On load, ask the SERVER if the session (cookie token) is still valid
+  // Ask the server if the session is valid, and get the role from the database
   useEffect(() => {
-    fetch("/api/auth/me", { credentials: "include" })
-      .then((res) => {
+    const checkSession = async () => {
+      try {
+        const res = await fetch("/api/auth/me", { credentials: "include" });
+
         if (res.ok) {
-          // Session valid: restore saved display info (name, etc.)
-          setUser(JSON.parse(localStorage.getItem("user")) || null);
+          const data = await res.json(); // { customer_id, role }
+          const savedUser = JSON.parse(localStorage.getItem("user")) || {};
+          setUser({ ...savedUser, role: data.role }); // role always from the server
         } else {
-          // Token expired/missing: clear the stale saved user
           localStorage.removeItem("user");
           setUser(null);
         }
-      })
-      .catch(() => {
+      } catch (err) {
         localStorage.removeItem("user");
         setUser(null);
-      })
-      .finally(() => setCheckingSession(false));
+      } finally {
+        setCheckingSession(false);
+      }
+    };
+
+    checkSession();
   }, []);
 
-  // Don't show anything until the server answers (prevents a dashboard "flash")
   if (checkingSession) {
     return null;
   }
 
   if (!user) {
     return <Login setUser={setUser} />;
+  }
+
+  // Admin gets the admin dashboard
+  if (user.role === "admin") {
+    return <AdminDashboard user={user} setUser={setUser} />;
   }
 
   if (currentView === "myVehicles") {
@@ -54,5 +64,4 @@ export default function App() {
     return <CustomerInvoices user={user} setUser={setUser} setCurrentView={setCurrentView} />;
   }
 
-  return <Dashboard user={user} setUser={setUser} setCurrentView={setCurrentView} />;
-}
+  return
