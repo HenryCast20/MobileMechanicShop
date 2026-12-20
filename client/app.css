@@ -2165,6 +2165,14 @@ body.dark-mode .earn-range button.active {
     font-size: 2.3rem;
 }
 
+.earn-up {
+    color: var(--success);
+}
+
+.earn-down {
+    color: var(--danger-text);
+}
+
 .earn-note {
     margin-bottom: 12px;
     padding: 12px 16px;
