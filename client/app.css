@@ -2049,6 +2049,603 @@ body.dark-mode .hud-icon {
     }
 }
 
+
+/* =====================================================================
+   ADMIN EARNINGS
+===================================================================== */
+
+/* Text only screen readers see (table caption) */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.earn-range {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.earn-range button {
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 2px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease, border-color .2s ease;
+}
+
+.earn-range button:hover {
+    border-color: var(--heading);
+    color: var(--heading);
+}
+
+.earn-range button.active {
+    background: var(--brand-navy);
+    border-color: var(--brand-navy);
+    color: #fff;
+}
+
+body.dark-mode .earn-range button.active {
+    background: var(--heading);
+    border-color: var(--heading);
+    color: #0a0f16;
+}
+
+.earn-custom {
+    max-width: 520px;
+}
+
+.earn-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.earn-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 18px 20px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.earn-card-primary {
+    background: linear-gradient(135deg, var(--brand-navy), var(--brand-navy-2));
+    border-color: transparent;
+    box-shadow: var(--shadow-md);
+}
+
+.earn-label {
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.earn-value {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.earn-sub {
+    font-size: .85rem;
+    color: var(--text-muted);
+}
+
+.earn-card-primary .earn-label,
+.earn-card-primary .earn-sub {
+    color: #c9d6e6;
+}
+
+.earn-card-primary .earn-value {
+    color: #fff;
+    font-size: 2.3rem;
+}
+
+.earn-note {
+    margin-bottom: 12px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    border-left: 4px solid var(--amber);
+    background: color-mix(in srgb, var(--amber) 12%, var(--surface));
+    color: var(--text);
+    font-size: .92rem;
+}
+
+.earn-note-info {
+    border-left-color: var(--focus);
+    background: color-mix(in srgb, var(--focus) 10%, var(--surface));
+}
+
+/* Bar chart */
+.earn-chart {
+    margin: 8px 0 18px;
+    padding: 18px 18px 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.earn-legend {
+    display: flex;
+    gap: 18px;
+    margin-bottom: 12px;
+    font-size: .85rem;
+    color: var(--text-muted);
+}
+
+.earn-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.earn-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+
+.earn-swatch-revenue,
+.earn-bar {
+    background: var(--border-strong);
+}
+
+.earn-swatch-profit,
+.earn-bar-profit {
+    background: var(--success);
+}
+
+.earn-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 200px;
+    overflow-x: auto;
+    padding-bottom: 28px;
+}
+
+.earn-bar-col {
+    position: relative;
+    flex: 1 0 22px;
+    max-width: 64px;
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+}
+
+.earn-bar {
+    position: relative;
+    width: 100%;
+    min-height: 2px;
+    border-radius: 6px 6px 0 0;
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+}
+
+.earn-bar-profit {
+    width: 100%;
+}
+
+.earn-bar-label {
+    position: absolute;
+    bottom: -24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: .7rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* With many bars, only label every other one so labels don't collide */
+.earn-bars:has(.earn-bar-col:nth-child(15)) .earn-bar-col:nth-child(even) .earn-bar-label {
+    visibility: hidden;
+}
+
+.earn-row-head {
+    text-align: left;
+    font-weight: 600;
+    color: var(--text);
+}
+
+/* Row-header cells (first column) get the same spacing as normal cells */
+.admin-table tbody th {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.admin-table tbody tr:last-child th {
+    border-bottom: none;
+}
+
+/* Right-aligned columns: header lines up with the numbers */
+.admin-table th.admin-right,
+.admin-table td.admin-right {
+    text-align: right;
+}
+
+.admin-table td.admin-right {
+    font-variant-numeric: tabular-nums;
+}
+
+.earn-profit-cell {
+    font-weight: 700;
+    color: var(--success);
+}
+
+@media (max-width: 800px) {
+    .earn-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .earn-card {
+        padding: 14px;
+    }
+
+    .earn-card-primary {
+        grid-column: span 2;
+    }
+
+    .earn-value {
+        font-size: 1.45rem;
+        overflow-wrap: anywhere;
+    }
+
+    .earn-card-primary .earn-value {
+        font-size: 2rem;
+    }
+
+    /* 5 admin tabs: let them wrap onto two rows on phones */
+    .admin-card .tab-buttons {
+        flex-wrap: wrap;
+    }
+
+    .admin-card .tab-btn {
+        flex: 1 1 30%;
+    }
+}
+
+
+/* =====================================================================
+   ADMIN: PENDING INVOICES BUTTON + POPUP
+===================================================================== */
+
+/* Title with the red Pending button beside it */
+.admin-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px 20px;
+}
+
+.admin-title-row h2 {
+    margin-bottom: 0;
+}
+
+/* Keep the red/amber underline under the title only */
+.admin-title-row + p {
+    margin-top: 12px;
+}
+
+.pending-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 10px 16px 10px 20px;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #e3122f, var(--brand-red));
+    color: #fff;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(217, 4, 41, 0.3);
+    transition: transform .12s var(--ease), box-shadow .2s ease;
+    align-self: center;
+    margin-top: -14px; /* lines up with the title, not its underline */
+}
+
+.pending-btn:hover {
+    background: linear-gradient(180deg, var(--brand-red), var(--brand-red-dark));
+    box-shadow: 0 8px 20px rgba(217, 4, 41, 0.4);
+}
+
+.pending-btn:active {
+    transform: translateY(1px);
+}
+
+.pending-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--brand-red-dark);
+    font-family: var(--font-body);
+    font-size: .9rem;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+/* Popup (wider than the other admin popups) */
+.modal-backdrop .pending-modal {
+    width: 860px;
+    max-width: 96vw;
+    text-align: left;
+}
+
+.pending-modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.pending-modal-head h3 {
+    margin: 0;
+}
+
+.pending-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.pending-close:hover {
+    background: var(--surface-3);
+}
+
+.pending-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pending-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "info amount"
+        "controls controls"
+        "msg msg";
+    gap: 12px 16px;
+    padding: 16px 18px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--amber);
+    border-radius: var(--radius);
+}
+
+.pending-info {
+    grid-area: info;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.pending-info strong {
+    color: var(--text);
+    font-size: 1.02rem;
+}
+
+.pending-info span {
+    color: var(--text-muted);
+    font-size: .9rem;
+}
+
+.pending-amount {
+    grid-area: amount;
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    align-self: start;
+}
+
+.pending-controls {
+    grid-area: controls;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.pending-controls select {
+    min-height: 44px;
+    padding: 9px 12px;
+    border: 2px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: .95rem;
+    flex: 1 1 160px;
+}
+
+.pending-controls select:focus {
+    outline: none;
+    border-color: var(--focus);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 25%, transparent);
+}
+
+.pending-controls select[aria-invalid="true"] {
+    border-color: var(--danger-text);
+}
+
+.pending-controls .admin-row-btn,
+.pending-controls .pending-view {
+    min-height: 44px;
+    padding: 10px 18px;
+}
+
+.pending-msg {
+    grid-area: msg;
+    margin: 0;
+    font-size: .9rem;
+}
+
+/* =====================================================================
+   ADMIN: TABLES THAT FIT WITHOUT SIDEWAYS SCROLLING (Find Invoice)
+===================================================================== */
+
+.admin-table-fit td {
+    white-space: normal;
+}
+
+.admin-table-fit td:first-child,
+.admin-table-fit td:nth-child(2),
+.admin-table-fit td.admin-right {
+    white-space: nowrap;
+}
+
+.cell-main {
+    display: block;
+    color: var(--text);
+    font-weight: 600;
+}
+
+.cell-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: .85rem;
+    color: var(--text-muted);
+}
+
+.admin-row-click {
+    cursor: pointer;
+}
+
+/* Phones: each invoice becomes a stacked card, no sideways scrolling */
+@media (max-width: 700px) {
+    .admin-table-fit thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+    }
+
+    .admin-table-fit,
+    .admin-table-fit tbody,
+    .admin-table-fit tr,
+    .admin-table-fit td {
+        display: block;
+        width: 100%;
+    }
+
+    .admin-table-fit tr {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .admin-table-fit tbody tr:last-child {
+        border-bottom: none;
+    }
+
+    /* Label on the left, value(s) stacked on the right */
+    .admin-table-fit tbody td {
+        display: grid;
+        grid-template-columns: 92px minmax(0, 1fr);
+        column-gap: 12px;
+        align-items: start;
+        padding: 4px 0;
+        border: none;
+        text-align: right;
+        white-space: normal;
+    }
+
+    .admin-table-fit tbody td .cell-main,
+    .admin-table-fit tbody td .cell-sub {
+        grid-column: 2;
+    }
+
+    .admin-table-fit tbody td::before {
+        content: attr(data-label);
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        font-size: .75rem;
+        font-weight: 700;
+        letter-spacing: .07em;
+        text-transform: uppercase;
+        color: var(--heading);
+        text-align: left;
+        padding-top: 2px;
+    }
+
+    .admin-table-fit tbody td:last-child::before {
+        content: none;
+    }
+
+    .admin-table-fit tbody td:last-child {
+        display: flex;
+        justify-content: flex-end;
+        padding-top: 8px;
+    }
+
+    .admin-table-fit .admin-badge {
+        margin-left: 6px;
+    }
+
+    .pending-row {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "info"
+            "amount"
+            "controls"
+            "msg";
+    }
+
+    .pending-btn {
+        margin-top: 0;
+    }
+}
+
 /* =====================================================================
    ACCESSIBILITY: respect "reduce motion" system setting
 ===================================================================== */
