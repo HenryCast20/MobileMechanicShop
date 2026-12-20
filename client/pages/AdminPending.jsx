@@ -28,8 +28,22 @@ export default function AdminPending() {
     }
   };
 
+  // Keep the count current without clicking the button:
+  // - right away when an invoice is created or its payment changes anywhere on the page
+  // - when the admin comes back to this browser tab
+  // - every 60 seconds as a fallback
   useEffect(() => {
     load();
+    const refresh = () => load();
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    window.addEventListener("invoices:changed", refresh);
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = setInterval(refresh, 60000);
+    return () => {
+      window.removeEventListener("invoices:changed", refresh);
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(timer);
+    };
   }, []);
 
   const count = invoices.length;
