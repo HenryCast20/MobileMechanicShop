@@ -64,4 +64,5 @@ export default function App() {
     return <CustomerInvoices user={user} setUser={setUser} setCurrentView={setCurrentView} />;
   }
 
-  return
+    return <Dashboard user={user} setUser={setUser} setCurrentView={setCurrentView} />;
+}
