@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
 import "../app.css";
@@ -43,12 +44,13 @@ export default function AdminDashboard({ user, setUser }) {
 
       <main className="dashboard-container">
         <section className="dashboard-welcome">
-          <div className="admin-title-row">
-            <h2>Admin Dashboard</h2>
-            <AdminPending />
-          </div>
+          <h2>Admin Dashboard</h2>
           <p>Manage customers, invoices, and appointments.</p>
         </section>
+
+        <div className="admin-toolbar">
+          <AdminPending />
+        </div>
 
         <section className="admin-card">
           <div className="tab-buttons">
@@ -393,7 +395,7 @@ function InvoiceTab() {
             </select>
             <input type="number" min="0.01" step="0.01" value={item.quantity} onChange={(e) => updateItem(i, "quantity", e.target.value)} required />
             <input type="number" min="0" step="0.01" placeholder="0.00" value={item.unit_price} onChange={(e) => updateItem(i, "unit_price", e.target.value)} required />
-            <input type="number" min="0" step="0.01" placeholder="Optional" title="What it cost you. Not shown to the customer." value={item.unit_cost} onChange={(e) => updateItem(i, "unit_cost", e.target.value)} />
+            <input type="number" min="0" step="0.01" placeholder={item.item_type === "Part" ? "Required" : "Optional"} title="What it cost you. Not shown to the customer." value={item.unit_cost} onChange={(e) => updateItem(i, "unit_cost", e.target.value)} required={item.item_type === "Part"} />
             <span className="admin-right admin-line-total">{money(lineTotal(item))}</span>
             <button type="button" className="admin-remove" onClick={() => removeItem(i)} aria-label="Remove item"><CloseIcon size={18} /></button>
           </div>
