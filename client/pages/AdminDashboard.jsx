@@ -36,22 +36,24 @@ export default function AdminDashboard({ user, setUser }) {
           <p>Manage customers, invoices, and appointments.</p>
         </section>
 
-        <nav className="admin-tabs">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              className={`admin-tab${tab === t.key ? " active" : ""}`}
-              onClick={() => setTab(t.key)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
+        <section className="admin-card">
+          <div className="tab-buttons">
+            {TABS.map((t) => (
+              <button
+                key={t.key}
+                className={`tab-btn${tab === t.key ? " active" : ""}`}
+                onClick={() => setTab(t.key)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
 
-        <section className="admin-panel">
-          {tab === "customers" && <CustomersTab />}
-          {tab === "invoice" && <InvoiceTab />}
-          {tab === "appointments" && <AppointmentsTab />}
+          <div className="admin-panel">
+            {tab === "customers" && <CustomersTab />}
+            {tab === "invoice" && <InvoiceTab />}
+            {tab === "appointments" && <AppointmentsTab />}
+          </div>
         </section>
       </main>
     </div>
@@ -113,7 +115,6 @@ function CustomersTab() {
                 <th>Name</th>
                 <th>Phone</th>
                 <th>Email</th>
-                <th>Sign-in</th>
               </tr>
             </thead>
             <tbody>
@@ -125,7 +126,6 @@ function CustomersTab() {
                   </td>
                   <td>{c.phone_number || "—"}</td>
                   <td>{c.email || "—"}</td>
-                  <td>{!c.username ? "No account" : c.uses_google ? "Google" : "Password"}</td>
                 </tr>
               ))}
             </tbody>
