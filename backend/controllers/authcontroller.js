@@ -347,9 +347,29 @@ const logout = (req, res) => {
   return res.status(200).json({ message: 'Logged out successfully.' });
 };
 
+const getMe = async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      'SELECT role FROM accounts WHERE customer_id = ?',
+      [req.user.customer_id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json({ customer_id: req.user.customer_id, role: rows[0].role });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+};
+
+
+
 module.exports = {
   loginUser,
   googleLogin,
   register,
   logout,
+  getMe,
 };
