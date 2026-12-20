@@ -1,8 +1,9 @@
-
 import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
 import "../app.css";
 import AdminCustomerDetail from "./AdminCustomerDetail";
+import AdminEarnings from "./AdminEarnings";
+import AdminPending from "./AdminPending";
 import InvoiceSheet, { money as fmtMoney, formatDate, vehicleName } from "./AdminInvoiceSheet";
 import { CalendarIcon, SunIcon, MoonIcon, CloseIcon } from "../components/Icons";
 
@@ -14,6 +15,7 @@ const TABS = [
   { key: "customers", label: "Customers" },
   { key: "invoice", label: "Create Invoice" },
   { key: "find", label: "Find Invoice" },
+  { key: "earnings", label: "Earnings" },
   { key: "appointments", label: "Appointments" },
 ];
 
@@ -41,7 +43,10 @@ export default function AdminDashboard({ user, setUser }) {
 
       <main className="dashboard-container">
         <section className="dashboard-welcome">
-          <h2>Admin Dashboard</h2>
+          <div className="admin-title-row">
+            <h2>Admin Dashboard</h2>
+            <AdminPending />
+          </div>
           <p>Manage customers, invoices, and appointments.</p>
         </section>
 
@@ -62,6 +67,7 @@ export default function AdminDashboard({ user, setUser }) {
             {tab === "customers" && <CustomersTab />}
             {tab === "invoice" && <InvoiceTab />}
             {tab === "find" && <FindInvoiceTab />}
+            {tab === "earnings" && <AdminEarnings />}
             {tab === "appointments" && <AppointmentsTab />}
           </div>
         </section>
@@ -495,34 +501,42 @@ function FindInvoiceTab() {
           <p className="admin-muted">{query ? "No invoices match that search." : "No invoices yet."}</p>
         ) : (
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <table className="admin-table admin-table-fit">
               <thead>
                 <tr>
-                  <th>#</th>
-                  <th>Date</th>
-                  <th>Customer</th>
-                  <th>Phone</th>
-                  <th>Vehicle</th>
-                  <th>Plate</th>
-                  <th>Total</th>
-                  <th></th>
+                  <th scope="col">#</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Vehicle</th>
+                  <th scope="col" className="admin-right">Total</th>
+                  <th scope="col"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {invoices.map((inv) => (
-                  <tr key={inv.repair_id}>
-                    <td>{inv.repair_id}</td>
-                    <td>{formatDate(inv.service_date)}</td>
-                    <td>
-                      {inv.first_name} {inv.last_name}
-                      {!inv.has_account && <span className="admin-badge">No account</span>}
+                  <tr key={inv.repair_id} className="admin-row-click" onClick={() => setOpenInvoice(inv)}>
+                    <td data-label="Invoice">#{inv.repair_id}</td>
+                    <td data-label="Date">{formatDate(inv.service_date)}</td>
+                    <td data-label="Customer">
+                      <span className="cell-main">
+                        {inv.first_name} {inv.last_name}
+                        {!inv.has_account && <span className="admin-badge">No account</span>}
+                      </span>
+                      <span className="cell-sub">{inv.phone_number || "No phone"}</span>
                     </td>
-                    <td>{inv.phone_number || "—"}</td>
-                    <td>{vehicleName(inv)}</td>
-                    <td>{inv.license_plate || "—"}</td>
-                    <td>{fmtMoney(inv.total)}</td>
+                    <td data-label="Vehicle">
+                      <span className="cell-main">{vehicleName(inv)}</span>
+                      <span className="cell-sub">{inv.license_plate || "No plate"}</span>
+                    </td>
+                    <td data-label="Total" className="admin-right">{fmtMoney(inv.total)}</td>
                     <td className="admin-right">
-                      <button className="admin-row-btn" onClick={() => setOpenInvoice(inv)}>View</button>
+                      <button
+                        className="admin-row-btn"
+                        onClick={(e) => { e.stopPropagation(); setOpenInvoice(inv); }}
+                        aria-label={`View invoice ${inv.repair_id}`}
+                      >
+                        View
+                      </button>
                     </td>
                   </tr>
                 ))}
