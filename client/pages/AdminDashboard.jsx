@@ -136,12 +136,214 @@ function CustomersTab() {
   );
 }
 
+const EMPTY_ITEM = { description: "", item_type: "Part", quantity: "1", unit_price: "", unit_cost: "" };
+const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+const money = (n) => `$${n.toFixed(2)}`;
+const lineTotal = (item) =>
+  Math.round((Number(item.quantity) || 0) * (Number(item.unit_price) || 0) * 100) / 100;
+
 function InvoiceTab() {
+  const [customers, setCustomers] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [form, setForm] = useState({
+    customer_id: "",
+    car_id: "",
+    service_date: today(),
+    odometer_cur: "",
+    category: "",
+    customer_comments: "",
+    mechanic_comments: "",
+    payment_status: "Unpaid",
+    payment_method: "",
+  });
+  const [items, setItems] = useState([{ ...EMPTY_ITEM }]);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState({ type: "", text: "" });
+
+  // Customers for the dropdown
+  useEffect(() => {
+    fetch("/api/admin/customers", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then(setCustomers)
+      .catch(() => setCustomers([]));
+  }, []);
+
+  // When the customer changes, load their vehicles
+  useEffect(() => {
+    setVehicles([]);
+    setForm((f) => ({ ...f, car_id: "" }));
+    if (!form.customer_id) return;
+
+    fetch(`/api/admin/customers/${form.customer_id}/vehicles`, { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then(setVehicles)
+      .catch(() => setVehicles([]));
+  }, [form.customer_id]);
+
+  const updateForm = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const updateItem = (index, field, value) =>
+    setItems(items.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
+
+  const addItem = () => setItems([...items, { ...EMPTY_ITEM }]);
+
+  const removeItem = (index) =>
+    setItems(items.length === 1 ? [{ ...EMPTY_ITEM }] : items.filter((_, i) => i !== index));
+
+  const total = items.reduce((sum, item) => sum + lineTotal(item), 0);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setMessage({ type: "", text: "" });
+    setSaving(true);
+
+    try {
+      const res = await fetch("/api/admin/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ ...form, items }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setMessage({ type: "error", text: data.message || "Could not create the invoice." });
+        return;
+      }
+
+      setMessage({ type: "success", text: `Invoice #${data.repair_id} created for ${money(data.total)}.` });
+      setForm({ ...form, car_id: "", odometer_cur: "", category: "", customer_comments: "", mechanic_comments: "", payment_status: "Unpaid", payment_method: "" });
+      setItems([{ ...EMPTY_ITEM }]);
+    } catch (err) {
+      console.error(err);
+      setMessage({ type: "error", text: "Could not reach the server." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <>
+    <form className="admin-invoice-form" onSubmit={handleSubmit}>
       <h3>Create Invoice</h3>
-      <p className="admin-muted">Coming next: pick a customer and vehicle, add parts and labor, and save.</p>
-    </>
+
+      <div className="admin-form-grid">
+        <div className="input-group">
+          <label>Customer</label>
+          <select name="customer_id" value={form.customer_id} onChange={updateForm} required>
+            <option value="">Select a customer</option>
+            {customers.map((c) => (
+              <option key={c.customer_id} value={c.customer_id}>
+                {c.last_name}, {c.first_name}{c.phone_number ? ` (${c.phone_number})` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="input-group">
+          <label>Vehicle</label>
+          <select name="car_id" value={form.car_id} onChange={updateForm} required disabled={!form.customer_id}>
+            <option value="">
+              {!form.customer_id ? "Pick a customer first" : vehicles.length ? "Select a vehicle" : "No vehicles on file"}
+            </option>
+            {vehicles.map((v) => (
+              <option key={v.car_id} value={v.car_id}>
+                {v.year_produced} {v.make} {v.model}{v.license_plate ? ` (${v.license_plate})` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="input-group">
+          <label>Service date</label>
+          <input type="date" name="service_date" value={form.service_date} onChange={updateForm} required />
+        </div>
+
+        <div className="input-group">
+          <label>Odometer</label>
+          <input type="number" name="odometer_cur" min="0" placeholder="Miles" value={form.odometer_cur} onChange={updateForm} />
+        </div>
+
+        <div className="input-group admin-span-2">
+          <label>Category</label>
+          <input type="text" name="category" placeholder="Brakes, oil change, diagnostics…" value={form.category} onChange={updateForm} />
+        </div>
+      </div>
+
+      <div className="admin-items">
+        <div className="admin-items-head">
+          <span>Description</span>
+          <span>Type</span>
+          <span>Qty</span>
+          <span>Price</span>
+          <span>Cost</span>
+          <span className="admin-right">Line total</span>
+          <span></span>
+        </div>
+
+        {items.map((item, i) => (
+          <div className="admin-item-row" key={i}>
+            <input type="text" placeholder="Front brake pads" value={item.description} onChange={(e) => updateItem(i, "description", e.target.value)} required />
+            <select value={item.item_type} onChange={(e) => updateItem(i, "item_type", e.target.value)}>
+              <option>Part</option>
+              <option>Labor</option>
+              <option>Fee</option>
+            </select>
+            <input type="number" min="0.01" step="0.01" value={item.quantity} onChange={(e) => updateItem(i, "quantity", e.target.value)} required />
+            <input type="number" min="0" step="0.01" placeholder="0.00" value={item.unit_price} onChange={(e) => updateItem(i, "unit_price", e.target.value)} required />
+            <input type="number" min="0" step="0.01" placeholder="Optional" title="What it cost you. Not shown to the customer." value={item.unit_cost} onChange={(e) => updateItem(i, "unit_cost", e.target.value)} />
+            <span className="admin-right admin-line-total">{money(lineTotal(item))}</span>
+            <button type="button" className="admin-remove" onClick={() => removeItem(i)} aria-label="Remove item">✕</button>
+          </div>
+        ))}
+
+        <button type="button" className="admin-add-item" onClick={addItem}>+ Add line item</button>
+      </div>
+
+      <div className="admin-total">
+        <span>Total</span>
+        <strong>{money(total)}</strong>
+      </div>
+
+      <div className="admin-form-grid">
+        <div className="input-group">
+          <label>Customer comments</label>
+          <textarea name="customer_comments" rows="3" placeholder="What the customer reported" value={form.customer_comments} onChange={updateForm} />
+        </div>
+
+        <div className="input-group">
+          <label>Mechanic comments</label>
+          <textarea name="mechanic_comments" rows="3" placeholder="What was found and done" value={form.mechanic_comments} onChange={updateForm} />
+        </div>
+
+        <div className="input-group">
+          <label>Payment status</label>
+          <select name="payment_status" value={form.payment_status} onChange={updateForm}>
+            <option>Unpaid</option>
+            <option>Pending</option>
+            <option>Paid</option>
+          </select>
+        </div>
+
+        <div className="input-group">
+          <label>Payment method</label>
+          <select name="payment_method" value={form.payment_method} onChange={updateForm}>
+            <option value="">Not paid yet</option>
+            <option>Cash</option>
+            <option>Zelle</option>
+            <option>Square</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+
+      {message.text && (
+        <p className={message.type === "error" ? "admin-error" : "admin-success"}>{message.text}</p>
+      )}
+
+      <button type="submit" className="action-btn" disabled={saving}>
+        {saving ? "Saving…" : "Create Invoice"}
+      </button>
+    </form>
   );
 }
 
