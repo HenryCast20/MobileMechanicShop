@@ -92,7 +92,7 @@ export default function MyVehicles({ user, setUser, setCurrentView }) {
             {filtered.map((car) => (
               <div className="dashboard-card vehicle-card" key={car.car_id}>
                 <div>
-                  <h3>🚗 {car.make} {car.model}</h3>
+                  <h3>{car.make} {car.model}</h3>
                   <p><strong>Year:</strong> {car.year_produced}</p>
                   <p><strong>License Plate:</strong> {car.license_plate || "Not Provided"}</p>
                   <p><strong>Odometer:</strong> {car.odometer ? `${car.odometer.toLocaleString()} mi` : "Not Provided"}</p>
