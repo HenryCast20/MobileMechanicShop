@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import InvoiceSheet, { money, formatDate, vehicleName } from "./AdminInvoiceSheet";
 
@@ -48,10 +49,10 @@ export default function AdminCustomerDetail({ customer, onBack }) {
 
       <div className="admin-subtabs">
         <button className={section === "cars" ? "active" : ""} onClick={() => setSection("cars")}>
-          🚗 Cars ({vehicles.length})
+          Cars ({vehicles.length})
         </button>
         <button className={section === "invoices" ? "active" : ""} onClick={() => setSection("invoices")}>
-          🧾 Invoices ({invoices.length})
+          Invoices ({invoices.length})
         </button>
       </div>
 
