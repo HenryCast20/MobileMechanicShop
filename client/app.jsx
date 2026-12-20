@@ -20,7 +20,7 @@ export default function App() {
 
   // On load, ask the SERVER if the session (cookie token) is still valid
   useEffect(() => {
-    fetch("/api/me", { credentials: "include" })
+    fetch("/api/auth/me", { credentials: "include" })
       .then((res) => {
         if (res.ok) {
           // Session valid: restore saved display info (name, etc.)
