@@ -1,0 +1,23 @@
+const db = require('../config/db');
+
+// Runs AFTER verifyToken, so req.user.customer_id is already set from the signed cookie.
+// Looks up the role in the database. Never trusts anything the browser sends.
+const requireAdmin = async (req, res, next) => {
+  try {
+    const [rows] = await db.query(
+      'SELECT role FROM accounts WHERE customer_id = ?',
+      [req.user.customer_id]
+    );
+
+    if (rows.length === 0 || rows[0].role !== 'admin') {
+      return res.status(403).json({ message: 'Admin access required.' });
+    }
+
+    next();
+  } catch (err) {
+    console.error('requireAdmin error:', err);
+    return res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+module.exports = requireAdmin;
