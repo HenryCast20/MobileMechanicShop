@@ -2402,15 +2402,41 @@ body.dark-mode .earn-range button.active {
     letter-spacing: 0;
 }
 
-.admin-toolbar {
-    display: flex;
-    justify-content: flex-end;
+.admin-subtitle-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 16px;
     max-width: 1000px;
-    margin: 0 auto 14px;
+    margin: 0 auto;
 }
 
-.admin-toolbar .pending-btn {
+.admin-subtitle-row p {
+    grid-column: 2;
+}
+
+/* Tighter space between the subtitle/button row and the admin card */
+.dashboard-welcome:has(.admin-subtitle-row) {
+    margin-bottom: 16px;
+}
+
+.admin-subtitle-row .pending-btn {
+    grid-column: 3;
+    justify-self: end;
     margin-top: 0;
+}
+
+@media (max-width: 800px) {
+    .admin-subtitle-row {
+        grid-template-columns: 1fr;
+        justify-items: center;
+    }
+
+    .admin-subtitle-row p,
+    .admin-subtitle-row .pending-btn {
+        grid-column: 1;
+        justify-self: center;
+    }
 }
 
 /* Popup (wider than the other admin popups) */
