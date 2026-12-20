@@ -470,6 +470,192 @@ const updateVehicle = async (req, res) => {
   }
 };
 
+// ---------- Earnings / analytics ----------
+
+// Each grouping maps to a fixed SQL expression (never user text in SQL).
+// Weeks run Sunday to Saturday.
+const PERIOD_SQL = {
+  day: "DATE_FORMAT(r.service_date, '%Y-%m-%d')",
+  week: "DATE_FORMAT(DATE_SUB(r.service_date, INTERVAL (DAYOFWEEK(r.service_date) - 1) DAY), '%Y-%m-%d')",
+  month: "DATE_FORMAT(r.service_date, '%Y-%m-01')",
+};
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const cents = (v) => Math.round(Number(v || 0) * 100) / 100;
+
+// The same money columns for the summary and for each period
+const MONEY_COLUMNS = `
+  COUNT(DISTINCT r.repair_id) AS jobs,
+  COALESCE(SUM(i.quantity * i.unit_price), 0) AS revenue,
+  COALESCE(SUM(CASE WHEN i.item_type = 'Part'  THEN i.quantity * i.unit_price ELSE 0 END), 0) AS parts_revenue,
+  COALESCE(SUM(CASE WHEN i.item_type = 'Part'  THEN i.quantity * COALESCE(i.unit_cost, 0) ELSE 0 END), 0) AS parts_cost,
+  COALESCE(SUM(CASE WHEN i.item_type = 'Labor' THEN i.quantity * i.unit_price ELSE 0 END), 0) AS labor,
+  COALESCE(SUM(CASE WHEN i.item_type = 'Fee'   THEN i.quantity * i.unit_price ELSE 0 END), 0) AS fees,
+  COALESCE(SUM(i.quantity * COALESCE(i.unit_cost, 0)), 0) AS total_cost,
+  COALESCE(SUM(CASE WHEN i.item_type = 'Part' AND i.unit_cost IS NULL THEN 1 ELSE 0 END), 0) AS parts_missing_cost
+`;
+
+const shapeMoney = (row) => {
+  const revenue = cents(row.revenue);
+  const totalCost = cents(row.total_cost);
+  const partsRevenue = cents(row.parts_revenue);
+  const partsCost = cents(row.parts_cost);
+  return {
+    jobs: Number(row.jobs || 0),
+    revenue,
+    parts_revenue: partsRevenue,
+    parts_cost: partsCost,
+    parts_profit: cents(partsRevenue - partsCost),
+    labor: cents(row.labor),
+    fees: cents(row.fees),
+    total_cost: totalCost,
+    profit: cents(revenue - totalCost),
+    parts_missing_cost: Number(row.parts_missing_cost || 0),
+  };
+};
+
+// GET /api/admin/earnings?start=YYYY-MM-DD&end=YYYY-MM-DD&group=day|week|month
+// Counts PAID invoices only (money actually collected). Pending is reported separately.
+const getEarnings = async (req, res) => {
+  const { start, end } = req.query;
+  const group = PERIOD_SQL[req.query.group] ? req.query.group : 'day';
+
+  if (!DATE_ONLY.test(start || '') || !DATE_ONLY.test(end || '')) {
+    return res.status(400).json({ message: 'Start and end dates are required (YYYY-MM-DD).' });
+  }
+  if (start > end) {
+    return res.status(400).json({ message: 'Start date must be on or before the end date.' });
+  }
+
+  try {
+    const [[summaryRow]] = await db.query(
+      `SELECT ${MONEY_COLUMNS}
+      FROM repairs r
+      JOIN repair_items i ON i.repair_id = r.repair_id
+      WHERE r.payment_status = 'Paid'
+        AND r.service_date BETWEEN ? AND ?`,
+      [start, end]
+    );
+
+    const [periodRows] = await db.query(
+      `SELECT ${PERIOD_SQL[group]} AS period, ${MONEY_COLUMNS}
+      FROM repairs r
+      JOIN repair_items i ON i.repair_id = r.repair_id
+      WHERE r.payment_status = 'Paid'
+        AND r.service_date BETWEEN ? AND ?
+      GROUP BY period
+      ORDER BY period`,
+      [start, end]
+    );
+
+    const [[pendingRow]] = await db.query(
+      `SELECT COUNT(*) AS jobs, COALESCE(SUM(total), 0) AS amount
+      FROM repairs
+      WHERE payment_status = 'Pending'
+        AND service_date BETWEEN ? AND ?`,
+      [start, end]
+    );
+
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      start,
+      end,
+      group,
+      summary: shapeMoney(summaryRow || {}),
+      periods: periodRows.map((row) => ({ period: row.period, ...shapeMoney(row) })),
+      pending: { jobs: Number(pendingRow?.jobs || 0), amount: cents(pendingRow?.amount) },
+    });
+  } catch (err) {
+    console.error('getEarnings error:', err);
+    return res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+// ---------- Pending invoices ----------
+
+// GET /api/admin/invoices/pending
+// Every invoice that isn't paid yet (Pending, or Unpaid from older invoices), oldest first.
+const getPendingInvoices = async (req, res) => {
+  try {
+    const [invoices] = await db.query(
+      `SELECT
+        r.repair_id,
+        DATE_FORMAT(r.service_date, '%Y-%m-%d') AS service_date,
+        r.odometer_cur,
+        r.category,
+        r.customer_comments,
+        r.mechanic_comments,
+        r.total,
+        r.payment_status,
+        r.payment_method,
+        c.customer_id,
+        c.first_name,
+        c.last_name,
+        c.phone_number,
+        c.email,
+        v.year_produced,
+        v.make,
+        v.model,
+        v.license_plate
+      FROM repairs r
+      JOIN customers c ON c.customer_id = r.customer_id
+      JOIN vehicles v ON v.car_id = r.car_id
+      WHERE r.payment_status IN ('Pending', 'Unpaid')
+      ORDER BY r.service_date ASC, r.repair_id ASC`
+    );
+
+    if (invoices.length > 0) {
+      const [items] = await db.query(
+        `SELECT repair_id, description, item_type, quantity, unit_price
+        FROM repair_items
+        WHERE repair_id IN (?)
+        ORDER BY item_id`,
+        [invoices.map((inv) => inv.repair_id)]
+      );
+      for (const inv of invoices) {
+        inv.items = items.filter((item) => item.repair_id === inv.repair_id);
+      }
+    }
+
+    res.set('Cache-Control', 'no-store');
+    return res.json(invoices);
+  } catch (err) {
+    console.error('getPendingInvoices error:', err);
+    return res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+// PATCH /api/admin/invoices/:id/payment   body: { payment_status, payment_method }
+// Marking Paid requires a payment method.
+const updateInvoicePayment = async (req, res) => {
+  const status = req.body.payment_status;
+  const method = req.body.payment_method || null;
+
+  if (!PAYMENT_STATUSES.includes(status)) {
+    return res.status(400).json({ message: 'Invalid payment status.' });
+  }
+  if (method !== null && !PAYMENT_METHODS.includes(method)) {
+    return res.status(400).json({ message: 'Invalid payment method.' });
+  }
+  if (status === 'Paid' && !method) {
+    return res.status(400).json({ message: 'Choose how it was paid before marking it Paid.' });
+  }
+
+  try {
+    const [result] = await db.query(
+      'UPDATE repairs SET payment_status = ?, payment_method = ? WHERE repair_id = ?',
+      [status, method, req.params.id]
+    );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'Invoice not found.' });
+    }
+    return res.json({ repair_id: Number(req.params.id), payment_status: status, payment_method: method });
+  } catch (err) {
+    console.error('updateInvoicePayment error:', err);
+    return res.status(500).json({ message: 'Server error.' });
+  }
+};
+
 module.exports = {
   getCustomers,
   getCustomerVehicles,
@@ -479,4 +665,7 @@ module.exports = {
   createCustomer,
   addVehicle,
   updateVehicle,
+  getEarnings,
+  getPendingInvoices,
+  updateInvoicePayment,
 };
