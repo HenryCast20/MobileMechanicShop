@@ -26,10 +26,6 @@ app.use('/api/repairs', repairRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/weather', weatherRoutes);
 
-// NEW: lets the frontend check if the session cookie is still valid
-app.get('/api/me', verifyToken, (req, res) => {
-  res.json({ customer_id: req.user.customer_id });
-});
 
 // ==========================================
 // FRONTEND STATIC FILES & CATCH-ALL ROUTE
