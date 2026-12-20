@@ -1,7 +1,7 @@
 const db = require('../config/db');
 
 // GET /api/admin/customers
-// Every customer, with whether they have a login account and how they sign in.
+// Every customer, plus their role so the admin can be marked in the table.
 const getCustomers = async (req, res) => {
   try {
     const [rows] = await db.query(
@@ -11,9 +11,7 @@ const getCustomers = async (req, res) => {
         c.last_name,
         c.phone_number,
         c.email,
-        a.username,
-        a.role,
-        (a.google_id IS NOT NULL) AS uses_google
+        a.role
       FROM customers c
       LEFT JOIN accounts a ON a.customer_id = c.customer_id
       ORDER BY c.last_name, c.first_name`
