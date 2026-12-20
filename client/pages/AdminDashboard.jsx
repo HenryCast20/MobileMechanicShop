@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
 import "../app.css";
+import AdminCustomerDetail from "./AdminCustomerDetail";
+import InvoiceSheet, { money as fmtMoney, formatDate, vehicleName } from "./AdminInvoiceSheet";
 
 // Paste the URL of your Square Appointments calendar here
 // (log into Square, open the calendar, copy the address bar).
@@ -9,6 +11,7 @@ const SQUARE_CALENDAR_URL = "https://squareup.com/dashboard";
 const TABS = [
   { key: "customers", label: "👥 Customers" },
   { key: "invoice", label: "🧾 Create Invoice" },
+  { key: "find", label: "🔎 Find Invoice" },
   { key: "appointments", label: "📅 Appointments" },
 ];
 
@@ -52,6 +55,7 @@ export default function AdminDashboard({ user, setUser }) {
           <div className="admin-panel">
             {tab === "customers" && <CustomersTab />}
             {tab === "invoice" && <InvoiceTab />}
+            {tab === "find" && <FindInvoiceTab />}
             {tab === "appointments" && <AppointmentsTab />}
           </div>
         </section>
@@ -65,6 +69,8 @@ function CustomersTab() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selected, setSelected] = useState(null);
+  const [showAdd, setShowAdd] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -91,19 +97,35 @@ function CustomersTab() {
 
   if (loading) return <p className="admin-muted">Loading customers…</p>;
   if (error) return <p className="admin-error">{error}</p>;
+  if (selected) {
+    return <AdminCustomerDetail customer={selected} onBack={() => setSelected(null)} />;
+  }
+
+  // After creating a walk-in, add them to the list and open their page
+  // so the admin can add their car right away
+  const handleCreated = (customer) => {
+    setCustomers([...customers, customer]);
+    setShowAdd(false);
+    setSelected(customer);
+  };
 
   return (
     <>
       <div className="admin-panel-head">
         <h3>Customers ({filtered.length})</h3>
-        <input
-          className="admin-search"
-          type="search"
-          placeholder="Search name, email, or phone"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="admin-head-actions">
+          <input
+            className="admin-search"
+            type="search"
+            placeholder="Search name, email, or phone"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <button className="admin-row-btn admin-add-btn" onClick={() => setShowAdd(true)}>+ Add Customer</button>
+        </div>
       </div>
+
+      {showAdd && <AddCustomerModal onClose={() => setShowAdd(false)} onCreated={handleCreated} />}
 
       {filtered.length === 0 ? (
         <p className="admin-muted">No customers found.</p>
@@ -115,6 +137,7 @@ function CustomersTab() {
                 <th>Name</th>
                 <th>Phone</th>
                 <th>Email</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -126,6 +149,9 @@ function CustomersTab() {
                   </td>
                   <td>{c.phone_number || "—"}</td>
                   <td>{c.email || "—"}</td>
+                  <td className="admin-right">
+                    <button className="admin-row-btn" onClick={() => setSelected(c)}>Select</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -141,6 +167,71 @@ const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in loc
 const money = (n) => `$${n.toFixed(2)}`;
 const lineTotal = (item) =>
   Math.round((Number(item.quantity) || 0) * (Number(item.unit_price) || 0) * 100) / 100;
+
+function AddCustomerModal({ onClose, onCreated }) {
+  const [form, setForm] = useState({ first_name: "", last_name: "", phone_number: "", email: "" });
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const update = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(form),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "Could not add the customer.");
+        return;
+      }
+      onCreated(data);
+    } catch (err) {
+      console.error(err);
+      setError("Could not reach the server.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="terminal-card admin-modal" onClick={(e) => e.stopPropagation()}>
+        <h3>Add Customer</h3>
+        <p className="admin-muted admin-modal-note">For walk-ins. They can create an account later.</p>
+        {error && <p className="admin-error admin-modal-error">{error}</p>}
+        <form onSubmit={handleSubmit}>
+          <div className="input-group">
+            <label>First name</label>
+            <input name="first_name" value={form.first_name} onChange={update} required />
+          </div>
+          <div className="input-group">
+            <label>Last name</label>
+            <input name="last_name" value={form.last_name} onChange={update} required />
+          </div>
+          <div className="input-group">
+            <label>Phone</label>
+            <input name="phone_number" type="tel" placeholder="407-555-1234" value={form.phone_number} onChange={update} />
+          </div>
+          <div className="input-group">
+            <label>Email</label>
+            <input name="email" type="email" value={form.email} onChange={update} />
+          </div>
+          <div className="admin-modal-actions">
+            <button type="submit" className="action-btn" disabled={saving}>{saving ? "Saving…" : "Add Customer"}</button>
+            <button type="button" className="action-btn admin-cancel" onClick={onClose}>Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
 
 function InvoiceTab() {
   const [customers, setCustomers] = useState([]);
@@ -344,6 +435,101 @@ function InvoiceTab() {
         {saving ? "Saving…" : "Create Invoice"}
       </button>
     </form>
+  );
+}
+
+function FindInvoiceTab() {
+  const [query, setQuery] = useState("");
+  const [invoices, setInvoices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [openInvoice, setOpenInvoice] = useState(null);
+
+  // Search as you type, but wait 300ms after the last keystroke so we
+  // don't hit the server on every letter
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const res = await fetch(`/api/admin/invoices?q=${encodeURIComponent(query.trim())}`, {
+          credentials: "include",
+        });
+        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        setInvoices(await res.json());
+      } catch (err) {
+        console.error(err);
+        setError("Could not load invoices.");
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  return (
+    <>
+      <div className="admin-panel-head">
+        <h3>All Invoices{!loading && !error ? ` (${invoices.length})` : ""}</h3>
+        <input
+          className="admin-search"
+          type="search"
+          placeholder="Name, phone, plate, car, VIN, or invoice #"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+
+      {loading && <p className="admin-muted">Searching…</p>}
+      {error && <p className="admin-error">{error}</p>}
+
+      {!loading && !error && (
+        invoices.length === 0 ? (
+          <p className="admin-muted">{query ? "No invoices match that search." : "No invoices yet."}</p>
+        ) : (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Date</th>
+                  <th>Customer</th>
+                  <th>Phone</th>
+                  <th>Vehicle</th>
+                  <th>Plate</th>
+                  <th>Total</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoices.map((inv) => (
+                  <tr key={inv.repair_id}>
+                    <td>{inv.repair_id}</td>
+                    <td>{formatDate(inv.service_date)}</td>
+                    <td>
+                      {inv.first_name} {inv.last_name}
+                      {!inv.has_account && <span className="admin-badge">No account</span>}
+                    </td>
+                    <td>{inv.phone_number || "—"}</td>
+                    <td>{vehicleName(inv)}</td>
+                    <td>{inv.license_plate || "—"}</td>
+                    <td>{fmtMoney(inv.total)}</td>
+                    <td className="admin-right">
+                      <button className="admin-row-btn" onClick={() => setOpenInvoice(inv)}>View</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      )}
+
+      {openInvoice && (
+        <InvoiceSheet invoice={openInvoice} customer={openInvoice} onClose={() => setOpenInvoice(null)} />
+      )}
+    </>
   );
 }
 
