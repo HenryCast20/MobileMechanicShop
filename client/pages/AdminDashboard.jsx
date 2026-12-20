@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
 import "../app.css";
@@ -45,12 +44,11 @@ export default function AdminDashboard({ user, setUser }) {
       <main className="dashboard-container">
         <section className="dashboard-welcome">
           <h2>Admin Dashboard</h2>
-          <p>Manage customers, invoices, and appointments.</p>
+          <div className="admin-subtitle-row">
+            <p>Manage customers, invoices, and appointments.</p>
+            <AdminPending />
+          </div>
         </section>
-
-        <div className="admin-toolbar">
-          <AdminPending />
-        </div>
 
         <section className="admin-card">
           <div className="tab-buttons">
@@ -317,6 +315,7 @@ function InvoiceTab() {
       }
 
       setMessage({ type: "success", text: `Invoice #${data.repair_id} created for ${money(data.total)}.` });
+      window.dispatchEvent(new Event("invoices:changed")); // updates the Pending Invoices count
       setForm({ ...form, car_id: "", odometer_cur: "", category: "", customer_comments: "", mechanic_comments: "", payment_status: "Unpaid", payment_method: "" });
       setItems([{ ...EMPTY_ITEM }]);
     } catch (err) {
