@@ -1,4 +1,3 @@
-
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap');
 
 /* ---------- Design tokens (light mode) ---------- */
@@ -2401,6 +2400,17 @@ body.dark-mode .earn-range button.active {
     font-size: .9rem;
     font-weight: 700;
     letter-spacing: 0;
+}
+
+.admin-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    max-width: 1000px;
+    margin: 0 auto 14px;
+}
+
+.admin-toolbar .pending-btn {
+    margin-top: 0;
 }
 
 /* Popup (wider than the other admin popups) */
