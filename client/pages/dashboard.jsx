@@ -53,7 +53,7 @@ export default function Dashboard({ user, setUser, setCurrentView }) {
 
       <main className="dashboard-container">
         <section className="dashboard-welcome">
-          <h2>Welcome back, {user?.firstName || "Henry"}</h2>
+          <h2>Welcome back{user?.firstName ? `, ${user.firstName}` : ""}</h2>
           <p>Manage your vehicles, appointments, and invoices.</p>
         </section>
 
