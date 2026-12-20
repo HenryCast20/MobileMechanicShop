@@ -1,18 +1,20 @@
+
 import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
 import "../app.css";
 import AdminCustomerDetail from "./AdminCustomerDetail";
 import InvoiceSheet, { money as fmtMoney, formatDate, vehicleName } from "./AdminInvoiceSheet";
+import { CalendarIcon, SunIcon, MoonIcon, CloseIcon } from "../components/Icons";
 
 // Paste the URL of your Square Appointments calendar here
 // (log into Square, open the calendar, copy the address bar).
 const SQUARE_CALENDAR_URL = "https://squareup.com/dashboard";
 
 const TABS = [
-  { key: "customers", label: "👥 Customers" },
-  { key: "invoice", label: "🧾 Create Invoice" },
-  { key: "find", label: "🔎 Find Invoice" },
-  { key: "appointments", label: "📅 Appointments" },
+  { key: "customers", label: "Customers" },
+  { key: "invoice", label: "Create Invoice" },
+  { key: "find", label: "Find Invoice" },
+  { key: "appointments", label: "Appointments" },
 ];
 
 export default function AdminDashboard({ user, setUser }) {
@@ -27,8 +29,12 @@ export default function AdminDashboard({ user, setUser }) {
 
   return (
     <div className="dashboard-page">
-      <button id="theme-toggle" onClick={toggleTheme}>
-        {isDarkMode ? "☀️" : "🌙"}
+      <button
+        id="theme-toggle"
+        onClick={toggleTheme}
+        aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+      >
+        {isDarkMode ? <SunIcon /> : <MoonIcon />}
       </button>
 
       <Header user={user} setUser={setUser} />
@@ -383,7 +389,7 @@ function InvoiceTab() {
             <input type="number" min="0" step="0.01" placeholder="0.00" value={item.unit_price} onChange={(e) => updateItem(i, "unit_price", e.target.value)} required />
             <input type="number" min="0" step="0.01" placeholder="Optional" title="What it cost you. Not shown to the customer." value={item.unit_cost} onChange={(e) => updateItem(i, "unit_cost", e.target.value)} />
             <span className="admin-right admin-line-total">{money(lineTotal(item))}</span>
-            <button type="button" className="admin-remove" onClick={() => removeItem(i)} aria-label="Remove item">✕</button>
+            <button type="button" className="admin-remove" onClick={() => removeItem(i)} aria-label="Remove item"><CloseIcon size={18} /></button>
           </div>
         ))}
 
@@ -536,7 +542,7 @@ function FindInvoiceTab() {
 function AppointmentsTab() {
   return (
     <div className="hud-bar">
-      <div className="hud-icon">📅</div>
+      <div className="hud-icon"><CalendarIcon /></div>
       <div className="hud-text">
         <h3>Square Calendar</h3>
         <p>See all booked appointments in Square.</p>
