@@ -2,11 +2,17 @@ const express = require('express');
 const router = express.Router();
 const verifyToken = require('../middleware/auth');
 const requireAdmin = require('../middleware/requireAdmin');
-const { getCustomers } = require('../controllers/adminController');
+const {
+  getCustomers,
+  getCustomerVehicles,
+  createInvoice,
+} = require('../controllers/adminController');
 
 // Every route in this file requires a valid login AND the admin role.
 router.use(verifyToken, requireAdmin);
 
 router.get('/customers', getCustomers);
+router.get('/customers/:id/vehicles', getCustomerVehicles);
+router.post('/invoices', createInvoice);
 
 module.exports = router;
