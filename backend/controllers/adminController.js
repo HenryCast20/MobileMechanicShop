@@ -34,7 +34,7 @@ const getCustomers = async (req, res) => {
 const getCustomerVehicles = async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT car_id, year_produced, make, model, odometer, license_plate
+      `SELECT car_id, year_produced, make, model, odometer, license_plate, vin
       FROM vehicles
       WHERE customer_id = ?
       ORDER BY year_produced DESC`,
@@ -45,6 +45,124 @@ const getCustomerVehicles = async (req, res) => {
     return res.json(rows);
   } catch (err) {
     console.error('getCustomerVehicles error:', err);
+    return res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+// GET /api/admin/customers/:id/invoices
+// Every invoice for one customer, newest first, each with its line items.
+const getCustomerInvoices = async (req, res) => {
+  try {
+    const [invoices] = await db.query(
+      `SELECT
+        r.repair_id,
+        DATE_FORMAT(r.service_date, '%Y-%m-%d') AS service_date,
+        r.odometer_cur,
+        r.category,
+        r.customer_comments,
+        r.mechanic_comments,
+        r.total,
+        r.payment_status,
+        r.payment_method,
+        v.year_produced,
+        v.make,
+        v.model,
+        v.license_plate
+      FROM repairs r
+      JOIN vehicles v ON v.car_id = r.car_id
+      WHERE r.customer_id = ?
+      ORDER BY r.service_date DESC, r.repair_id DESC`,
+      [req.params.id]
+    );
+
+    // Get all line items in ONE query instead of one query per invoice
+    if (invoices.length > 0) {
+      const ids = invoices.map((inv) => inv.repair_id);
+      const [items] = await db.query(
+        `SELECT repair_id, description, item_type, quantity, unit_price, unit_cost
+        FROM repair_items
+        WHERE repair_id IN (?)
+        ORDER BY item_id`,
+        [ids]
+      );
+
+      for (const inv of invoices) {
+        inv.items = items.filter((item) => item.repair_id === inv.repair_id);
+      }
+    }
+
+    res.set('Cache-Control', 'no-store');
+    return res.json(invoices);
+  } catch (err) {
+    console.error('getCustomerInvoices error:', err);
+    return res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+// GET /api/admin/invoices?q=search
+// Every invoice in the business, whether or not the customer has an account.
+// Searches name, phone, email, car, plate, VIN, category, and invoice number.
+const searchInvoices = async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const like = `%${q}%`;
+  // Phone numbers are stored in different formats, so also compare digits only
+  const digits = q.replace(/\D/g, '');
+  const digitsLike = digits.length >= 3 ? `%${digits}%` : null;
+
+  try {
+    const [invoices] = await db.query(
+      `SELECT
+        r.repair_id,
+        DATE_FORMAT(r.service_date, '%Y-%m-%d') AS service_date,
+        r.odometer_cur,
+        r.category,
+        r.customer_comments,
+        r.mechanic_comments,
+        r.total,
+        r.payment_status,
+        r.payment_method,
+        c.customer_id,
+        c.first_name,
+        c.last_name,
+        c.phone_number,
+        c.email,
+        (a.customer_id IS NOT NULL) AS has_account,
+        v.year_produced,
+        v.make,
+        v.model,
+        v.license_plate,
+        v.vin
+      FROM repairs r
+      JOIN customers c ON c.customer_id = r.customer_id
+      JOIN vehicles v ON v.car_id = r.car_id
+      LEFT JOIN accounts a ON a.customer_id = c.customer_id
+      WHERE ? = ''
+        OR CONCAT_WS(' ', r.repair_id, c.first_name, c.last_name, c.email, c.phone_number,
+                     v.year_produced, v.make, v.model, v.license_plate, v.vin, r.category) LIKE ?
+        OR (? IS NOT NULL AND REPLACE(REPLACE(REPLACE(REPLACE(c.phone_number, '-', ''), ' ', ''), '(', ''), ')', '') LIKE ?)
+      ORDER BY r.service_date DESC, r.repair_id DESC
+      LIMIT 200`,
+      [q, like, digitsLike, digitsLike]
+    );
+
+    if (invoices.length > 0) {
+      const ids = invoices.map((inv) => inv.repair_id);
+      const [items] = await db.query(
+        `SELECT repair_id, description, item_type, quantity, unit_price
+        FROM repair_items
+        WHERE repair_id IN (?)
+        ORDER BY item_id`,
+        [ids]
+      );
+      for (const inv of invoices) {
+        inv.items = items.filter((item) => item.repair_id === inv.repair_id);
+      }
+    }
+
+    res.set('Cache-Control', 'no-store');
+    return res.json(invoices);
+  } catch (err) {
+    console.error('searchInvoices error:', err);
     return res.status(500).json({ message: 'Server error.' });
   }
 };
@@ -191,4 +309,174 @@ const createInvoice = async (req, res) => {
   }
 };
 
-module.exports = { getCustomers, getCustomerVehicles, createInvoice };
+// ---------- Customers & vehicles (admin is the only one who creates these) ----------
+
+const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/; // 17 chars, no I, O, or Q
+
+const clean = (v) => {
+  const s = String(v ?? '').trim();
+  return s === '' ? null : s;
+};
+
+// Turns MySQL "duplicate entry" errors into a readable message
+const duplicateMessage = (err) => {
+  const msg = err.sqlMessage || '';
+  if (msg.includes('vin')) return 'A vehicle with that VIN is already on file.';
+  if (msg.includes('email')) return 'A customer with that email is already on file.';
+  return 'That record already exists.';
+};
+
+const readVehicle = (body) => {
+  const vehicle = {
+    year: clean(body.year_produced),
+    make: clean(body.make)?.toUpperCase() ?? null,
+    model: clean(body.model)?.toUpperCase() ?? null,
+    plate: clean(body.license_plate)?.toUpperCase() ?? null,
+    vin: clean(body.vin)?.toUpperCase() ?? null,
+    odometer: clean(body.odometer),
+  };
+
+  const maxYear = new Date().getFullYear() + 1;
+  if (!vehicle.make || !vehicle.model || !vehicle.year) {
+    return { error: 'Year, make, and model are required.' };
+  }
+  if (!/^\d{4}$/.test(vehicle.year) || Number(vehicle.year) < 1900 || Number(vehicle.year) > maxYear) {
+    return { error: `Year must be between 1900 and ${maxYear}.` };
+  }
+  if (vehicle.vin && !VIN_PATTERN.test(vehicle.vin)) {
+    return { error: 'VIN must be 17 letters/numbers (no I, O, or Q).' };
+  }
+  if (vehicle.odometer !== null && (!/^\d+$/.test(vehicle.odometer))) {
+    return { error: 'Odometer must be a whole number.' };
+  }
+
+  vehicle.year = Number(vehicle.year);
+  vehicle.odometer = vehicle.odometer === null ? null : Number(vehicle.odometer);
+  return { vehicle };
+};
+
+// POST /api/admin/customers
+// Creates a customer record with NO login account (a walk-in).
+const createCustomer = async (req, res) => {
+  const first = clean(req.body.first_name);
+  const last = clean(req.body.last_name);
+  const phone = clean(req.body.phone_number);
+  const email = clean(req.body.email)?.toLowerCase() ?? null;
+
+  if (!first || !last) {
+    return res.status(400).json({ message: 'First and last name are required.' });
+  }
+  if (!phone && !email) {
+    return res.status(400).json({ message: 'Add a phone number or email so you can reach them.' });
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ message: 'That email address does not look right.' });
+  }
+
+  try {
+    const [result] = await db.query(
+      `INSERT INTO customers (first_name, last_name, phone_number, email)
+      VALUES (?, ?, ?, ?)`,
+      [first, last, phone, email]
+    );
+
+    return res.status(201).json({
+      customer_id: result.insertId,
+      first_name: first,
+      last_name: last,
+      phone_number: phone,
+      email,
+      role: null,
+    });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ message: duplicateMessage(err) });
+    }
+    console.error('createCustomer error:', err);
+    return res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+// POST /api/admin/customers/:id/vehicles
+const addVehicle = async (req, res) => {
+  const { vehicle, error } = readVehicle(req.body);
+  if (error) return res.status(400).json({ message: error });
+
+  try {
+    const [customers] = await db.query(
+      'SELECT customer_id FROM customers WHERE customer_id = ?',
+      [req.params.id]
+    );
+    if (customers.length === 0) {
+      return res.status(404).json({ message: 'Customer not found.' });
+    }
+
+    const [result] = await db.query(
+      `INSERT INTO vehicles (customer_id, year_produced, make, model, odometer, license_plate, vin)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [req.params.id, vehicle.year, vehicle.make, vehicle.model, vehicle.odometer, vehicle.plate, vehicle.vin]
+    );
+
+    return res.status(201).json({
+      car_id: result.insertId,
+      year_produced: vehicle.year,
+      make: vehicle.make,
+      model: vehicle.model,
+      odometer: vehicle.odometer,
+      license_plate: vehicle.plate,
+      vin: vehicle.vin,
+    });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ message: duplicateMessage(err) });
+    }
+    console.error('addVehicle error:', err);
+    return res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+// PUT /api/admin/vehicles/:id
+const updateVehicle = async (req, res) => {
+  const { vehicle, error } = readVehicle(req.body);
+  if (error) return res.status(400).json({ message: error });
+
+  try {
+    const [result] = await db.query(
+      `UPDATE vehicles
+      SET year_produced = ?, make = ?, model = ?, odometer = ?, license_plate = ?, vin = ?
+      WHERE car_id = ?`,
+      [vehicle.year, vehicle.make, vehicle.model, vehicle.odometer, vehicle.plate, vehicle.vin, req.params.id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'Vehicle not found.' });
+    }
+
+    return res.json({
+      car_id: Number(req.params.id),
+      year_produced: vehicle.year,
+      make: vehicle.make,
+      model: vehicle.model,
+      odometer: vehicle.odometer,
+      license_plate: vehicle.plate,
+      vin: vehicle.vin,
+    });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ message: duplicateMessage(err) });
+    }
+    console.error('updateVehicle error:', err);
+    return res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+module.exports = {
+  getCustomers,
+  getCustomerVehicles,
+  getCustomerInvoices,
+  searchInvoices,
+  createInvoice,
+  createCustomer,
+  addVehicle,
+  updateVehicle,
+};
