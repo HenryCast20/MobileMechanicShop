@@ -19,6 +19,7 @@ const loginUser = async (req, res) => {
         a.customer_id,
         a.username,
         a.password_hash,
+        a.role,
         c.first_name,
         c.last_name,
         c.phone_number,
@@ -60,7 +61,8 @@ const loginUser = async (req, res) => {
         firstName: user.first_name,
         lastName: user.last_name,
         phone: user.phone_number,
-        email: user.email
+        email: user.email,
+        role: user.role
       }
     });
 
@@ -104,6 +106,7 @@ const googleLogin = async (req, res) => {
       `SELECT
         a.customer_id,
         a.username,
+        a.role,
         c.first_name,
         c.last_name,
         c.phone_number,
@@ -124,7 +127,8 @@ const googleLogin = async (req, res) => {
         firstName: account.first_name,
         lastName: account.last_name,
         phone: account.phone_number,
-        email: account.email
+        email: account.email,
+        role: account.role
       };
     } else {
       // No Google account found. Check if email already exists.
@@ -132,6 +136,7 @@ const googleLogin = async (req, res) => {
         `SELECT
           a.customer_id,
           a.username,
+          a.role,
           c.first_name,
           c.last_name,
           c.phone_number,
@@ -159,7 +164,8 @@ const googleLogin = async (req, res) => {
           firstName: account.first_name,
           lastName: account.last_name,
           phone: account.phone_number,
-          email: account.email
+          email: account.email,
+          role: account.role
         };
       } else {
         // Create a new customer
@@ -194,7 +200,8 @@ const googleLogin = async (req, res) => {
           firstName: firstName || 'Google',
           lastName: lastName || 'User',
           phone: null,
-          email
+          email,
+          role: 'customer'
         };
       }
     }
@@ -317,7 +324,8 @@ const register = async (req, res) => {
         firstName,
         lastName,
         phone: phoneNumber || null,
-        email: email || null
+        email: email || null,
+        role: 'customer'
       }
     });
 
