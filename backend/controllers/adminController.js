@@ -226,6 +226,9 @@ const createInvoice = async (req, res) => {
     if (!Number.isFinite(unitPrice) || unitPrice < 0) {
       return res.status(400).json({ message: `Price can't be negative for "${description}".` });
     }
+    if (itemType === 'Part' && unitCost === null) {
+      return res.status(400).json({ message: `Enter what "${description}" cost you.` });
+    }
     if (unitCost !== null && (!Number.isFinite(unitCost) || unitCost < 0)) {
       return res.status(400).json({ message: `Cost can't be negative for "${description}".` });
     }
