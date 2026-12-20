@@ -7,7 +7,7 @@ const repairRoutes = require('./backend/routes/repairRoutes');
 const cookieParser = require('cookie-parser');
 const profileRoutes = require('./backend/routes/profileRoutes');
 const weatherRoutes = require('./backend/routes/weatherRoutes');
-const verifyToken = require('./backend/middleware/verifyToken'); // NEW: confirm this path
+const verifyToken = require('./backend/middleware/auth');
 const app = express();
 
 app.disable('x-powered-by'); // NEW: don't advertise Express in response headers
