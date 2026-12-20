@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import InvoiceSheet, { money, formatDate, vehicleName } from "./AdminInvoiceSheet";
 
