@@ -5,14 +5,24 @@ const requireAdmin = require('../middleware/requireAdmin');
 const {
   getCustomers,
   getCustomerVehicles,
+  getCustomerInvoices,
+  searchInvoices,
   createInvoice,
+  createCustomer,
+  addVehicle,
+  updateVehicle,
 } = require('../controllers/adminController');
 
 // Every route in this file requires a valid login AND the admin role.
 router.use(verifyToken, requireAdmin);
 
 router.get('/customers', getCustomers);
+router.post('/customers', createCustomer);
 router.get('/customers/:id/vehicles', getCustomerVehicles);
+router.post('/customers/:id/vehicles', addVehicle);
+router.put('/vehicles/:id', updateVehicle);
+router.get('/customers/:id/invoices', getCustomerInvoices);
+router.get('/invoices', searchInvoices);
 router.post('/invoices', createInvoice);
 
 module.exports = router;
