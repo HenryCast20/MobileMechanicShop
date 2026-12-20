@@ -32,6 +32,64 @@ const rangeFor = (preset) => {
   }
 };
 
+// The period to compare against, matched day-for-day so a month in progress
+// is compared with the same days of the previous month (Dec 1-20 vs Nov 1-20).
+const atNoon = (str) => new Date(str + "T12:00:00");
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const clampDay = (y, m, day) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()));
+const shortDate = (str) => atNoon(str).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+const compareFor = (preset, range) => {
+  const today = new Date();
+  const y = today.getFullYear(), m = today.getMonth(), d = today.getDate();
+  switch (preset) {
+    case "today": {
+      const yd = addDays(today, -1);
+      return { current: { start: ymd(today), end: ymd(today) }, previous: { start: ymd(yd), end: ymd(yd) }, label: "vs yesterday" };
+    }
+    case "week": {
+      const start = addDays(today, -today.getDay());
+      return {
+        current: { start: ymd(start), end: ymd(today) },
+        previous: { start: ymd(addDays(start, -7)), end: ymd(addDays(today, -7)) },
+        label: "vs same days last week",
+      };
+    }
+    case "month": {
+      const prevStart = new Date(y, m - 1, 1);
+      const prevEnd = clampDay(y, m - 1, d);
+      return {
+        current: { start: ymd(new Date(y, m, 1)), end: ymd(today) },
+        previous: { start: ymd(prevStart), end: ymd(prevEnd) },
+        label: `vs ${shortDate(ymd(prevStart))}–${prevEnd.getDate()}`,
+      };
+    }
+    case "lastMonth": {
+      const start = new Date(y, m - 2, 1), end = new Date(y, m - 1, 0);
+      return {
+        current: range,
+        previous: { start: ymd(start), end: ymd(end) },
+        label: `vs ${start.toLocaleDateString("en-US", { month: "long" })}`,
+      };
+    }
+    case "year": {
+      const prevEnd = clampDay(y - 1, m, d);
+      return {
+        current: { start: ymd(new Date(y, 0, 1)), end: ymd(today) },
+        previous: { start: ymd(new Date(y - 1, 0, 1)), end: ymd(prevEnd) },
+        label: `vs Jan 1–${shortDate(ymd(prevEnd))}, ${y - 1}`,
+      };
+    }
+    default: {
+      // Custom: the same number of days immediately before
+      const s = atNoon(range.start), e = atNoon(range.end);
+      const days = Math.round((e - s) / 86400000) + 1;
+      const pe = addDays(s, -1), ps = addDays(s, -days);
+      return { current: range, previous: { start: ymd(ps), end: ymd(pe) }, label: `vs previous ${days} ${days === 1 ? "day" : "days"}` };
+    }
+  }
+};
+
 // Pick a sensible chart grouping for the range length
 const groupFor = (start, end) => {
   const days = (new Date(end + "T12:00:00") - new Date(start + "T12:00:00")) / 86400000 + 1;
@@ -60,6 +118,7 @@ export default function AdminEarnings() {
   const [preset, setPreset] = useState("month");
   const [range, setRange] = useState(rangeFor("month"));
   const [data, setData] = useState(null);
+  const [compare, setCompare] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -88,6 +147,20 @@ export default function AdminEarnings() {
         const body = await res.json();
         if (!res.ok) throw new Error(body.message || "Could not load earnings.");
         setData(body);
+
+        // Comparison: same-length earlier period, matched day-for-day
+        const cmp = compareFor(preset, range);
+        const [curRes, prevRes] = await Promise.all([
+          fetch(`/api/admin/earnings?start=${cmp.current.start}&end=${cmp.current.end}&group=month`, { credentials: "include" }),
+          fetch(`/api/admin/earnings?start=${cmp.previous.start}&end=${cmp.previous.end}&group=month`, { credentials: "include" }),
+        ]);
+        if (curRes.ok && prevRes.ok) {
+          const cur = (await curRes.json()).summary.profit;
+          const prev = (await prevRes.json()).summary.profit;
+          setCompare({ cur, prev, diff: Math.round((cur - prev) * 100) / 100, label: cmp.label });
+        } else {
+          setCompare(null);
+        }
       } catch (err) {
         console.error(err);
         setError(err.message || "Could not load earnings.");
@@ -96,9 +169,13 @@ export default function AdminEarnings() {
       }
     };
     load();
-  }, [range.start, range.end]);
+  }, [range.start, range.end, preset]);
 
-  const s = data?.summary;
+  // Sale-item fields are optional (older backend doesn't send them), so default to 0
+  const s = data?.summary && {
+    product_revenue: 0, product_cost: 0, product_profit: 0, fees: 0,
+    ...data.summary,
+  };
   const maxRevenue = Math.max(1, ...(data?.periods || []).map((p) => p.revenue));
 
   return (
@@ -158,24 +235,42 @@ export default function AdminEarnings() {
             </div>
             <div className="earn-card">
               <span className="earn-label">Parts profit</span>
-              <span className="earn-value">{money(s.parts_profit)}</span>
-              <span className="earn-sub">Sold {money(s.parts_revenue)} · cost {money(s.parts_cost)}</span>
+              <span className="earn-value">{money(s.parts_profit + s.product_profit)}</span>
+              <span className="earn-sub">Sold {money(s.parts_revenue + s.product_revenue)} · cost {money(s.parts_cost + s.product_cost)}</span>
             </div>
             <div className="earn-card">
               <span className="earn-label">Spent on parts</span>
-              <span className="earn-value">{money(s.parts_cost)}</span>
-              <span className="earn-sub">{s.parts_cost ? `${Math.round(((s.parts_revenue - s.parts_cost) / s.parts_cost) * 100)}% markup` : "—"}</span>
+              <span className="earn-value">{money(s.parts_cost + s.product_cost)}</span>
+              <span className="earn-sub">{(s.parts_cost + s.product_cost) ? `${Math.round(((s.parts_profit + s.product_profit) / (s.parts_cost + s.product_cost)) * 100)}% markup` : "—"}</span>
             </div>
             <div className="earn-card">
-              <span className="earn-label">Fees</span>
-              <span className="earn-value">{money(s.fees)}</span>
-              <span className="earn-sub">Shop and other fees</span>
+              <span className="earn-label">Profit change</span>
+              {compare ? (
+                <>
+                  <span className={`earn-value ${compare.diff > 0 ? "earn-up" : compare.diff < 0 ? "earn-down" : ""}`}>
+                    {compare.diff > 0 ? "▲ +" : compare.diff < 0 ? "▼ −" : ""}{money(Math.abs(compare.diff))}
+                  </span>
+                  <span className="earn-sub">
+                    {compare.prev > 0
+                      ? `${compare.diff >= 0 ? "+" : "−"}${Math.abs(Math.round((compare.diff / compare.prev) * 100))}% `
+                      : compare.cur > 0 ? "New earnings " : ""}
+                    {compare.label} ({money(compare.prev)})
+                  </span>
+                </>
+              ) : (
+                <span className="earn-sub">No comparison available</span>
+              )}
             </div>
           </div>
 
+          {s.fees > 0 && (
+            <p className="earn-note earn-note-info">
+              Collected and Profit include {money(s.fees)} in shop fees.
+            </p>
+          )}
           {s.parts_missing_cost > 0 && (
             <p className="earn-note">
-              Note: {s.parts_missing_cost} {s.parts_missing_cost === 1 ? "part" : "parts"} on older invoices
+              Note: {s.parts_missing_cost} {s.parts_missing_cost === 1 ? "item" : "items"} on older invoices
               {s.parts_missing_cost === 1 ? " has" : " have"} no recorded cost and {s.parts_missing_cost === 1 ? "is" : "are"} excluded from parts cost.
             </p>
           )}
