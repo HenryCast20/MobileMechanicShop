@@ -1482,3 +1482,65 @@ body.dark-mode .modal-backdrop h3 {
         grid-column: span 2;
     }
 }
+
+
+/* ================================
+   ADMIN ADD / EDIT FORMS
+================================ */
+
+.admin-head-actions {
+    display: flex;
+    gap: 10px;
+    flex: 1;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.admin-add-btn {
+    padding: 12px 18px;
+    white-space: nowrap;
+}
+
+.admin-section-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 15px;
+}
+
+.admin-modal {
+    width: 420px;
+    max-width: 92%;
+    padding: 30px;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.admin-modal h3 {
+    color: var(--primary-blue);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    font-size: 1.2rem;
+}
+
+.admin-modal-note {
+    margin-bottom: 18px;
+    font-size: .9rem;
+}
+
+.admin-modal-error {
+    margin-bottom: 15px;
+}
+
+.admin-modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.admin-cancel {
+    background: #6c757d;
+}
+
+.admin-cancel:hover {
+    background: #5a6268;
+}
