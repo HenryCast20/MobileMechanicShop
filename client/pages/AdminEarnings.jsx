@@ -175,8 +175,8 @@ export default function AdminEarnings() {
 
           {s.parts_missing_cost > 0 && (
             <p className="earn-note">
-              {s.parts_missing_cost} {s.parts_missing_cost === 1 ? "part has" : "parts have"} no cost entered,
-              so profit is higher than it really is. Add the cost on those invoices for accurate numbers.
+              Note: {s.parts_missing_cost} {s.parts_missing_cost === 1 ? "part" : "parts"} on older invoices
+              {s.parts_missing_cost === 1 ? " has" : " have"} no recorded cost and {s.parts_missing_cost === 1 ? "is" : "are"} excluded from parts cost.
             </p>
           )}
           {data.pending.jobs > 0 && (
