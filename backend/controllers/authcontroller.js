@@ -89,16 +89,16 @@ const googleLogin = async (req, res) => {
     const {
       sub: googleId,
       email,
+      email_verified,
       given_name: firstName,
       family_name: lastName,
     } = payload;
 
-    if (!email) {
+    if (!email || !email_verified) {
       return res.status(400).json({
-        message: 'Google account email is required.'
+        message: 'A verified Google email is required.'
       });
     }
-
     // First look for an existing Google account
     const [googleAccounts] = await db.query(
       `SELECT
@@ -246,8 +246,6 @@ const register = async (req, res) => {
 
     if (existingUsername.length > 0) {
       await connection.rollback();
-      connection.release();
-
       return res.status(409).json({
         message: 'Username already exists.'
       });
@@ -260,10 +258,8 @@ const register = async (req, res) => {
         [email]
       );
 
-      if (existingEmail.length > 0) {
+     if (existingEmail.length > 0) {
         await connection.rollback();
-        connection.release();
-
         return res.status(409).json({
           message: 'Email already registered.'
         });
