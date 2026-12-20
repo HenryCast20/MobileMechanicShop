@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
 import "../app.css";
-import "../admin.css";
 
 // Paste the URL of your Square Appointments calendar here
 // (log into Square, open the calendar, copy the address bar).
